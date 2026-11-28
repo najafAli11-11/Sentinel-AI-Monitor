@@ -15,7 +15,7 @@ It reads `/proc`, saves timestamped snapshots, runs five rule-based Python agent
 - Python 3.10+
 - `make`
 
-Optional: `ANTHROPIC_API_KEY` only polishes the final explanation text; it never chooses an action.
+Optional LLM: set `ANTHROPIC_API_KEY` before starting the controller to enable one Claude call in Diagnosis. It only rewrites the final explanation text; it never detects the fault, chooses severity or selects an action. Without a key, or if the API call fails, the rule-based explanation is used automatically.
 
 ## Setup
 
@@ -116,6 +116,12 @@ The C++ engine parses `/proc/stat`, `/proc/meminfo` and `/proc/[pid]/{stat,statm
 
 The orchestrator runs the four investigators in parallel threads, merges their findings, then calls Diagnosis. Agents only suggest; the engine acts.
 
+## Real scenario detection
+
+Detection is not limited to the demo fault. The engine continuously samples real `/proc` data, and the Anomaly agent flags any process whose CPU stays above 80% in the latest three snapshots. A genuine high-CPU workload can therefore produce a real alert, timeline and diagnosis. The bundled `make fault` command is only a safe way to demonstrate that path.
+
+For safety, automatic fixing is restricted to the engine-owned `test_service.py`. If a real external process is the cause, the report marks it as manual attention needed and no action is sent to the engine.
+
 ## Safety
 
 - The engine whitelist is exactly `start_service`, `stop_service`, `restart_service` and `verify`.
@@ -142,6 +148,6 @@ The orchestrator runs the four investigators in parallel threads, merges their f
 - **No approval button:** it appears only in `awaiting_approval`; run `make fault` and wait.
 - **Manual attention needed:** an unrelated high-CPU process was flagged outside the safe scope. Rerun `make fault` after system CPU settles.
 - **Leftover service:** close the controller with Ctrl+C; it stops its managed child. As a last resort, kill only the PID in `run/test_service.pid`.
-- **No LLM:** expected. The report uses rule-based text.
+- **Plain wording:** expected with no `ANTHROPIC_API_KEY` or no internet. Set the key before `make run` to enable optional explanation polishing.
 
 All commands assume the current directory is the project root.
